@@ -128,7 +128,7 @@ async function runSearch() {
   const subStr = subs.map(s => 'subreddit:' + s).join(' OR ');
   const query = encodeURIComponent(`(${subStr}) (${q})`);
   const redditUrl = `https://www.reddit.com/search.json?q=${query}&sort=new&limit=50&t=month`;
-  const url = `https://corsproxy.io/?${redditUrl}`;
+  const url = `https://api.allorigins.win/raw?url=${encodeURIComponent(redditUrl)}`;
 
   setStatus('Searching Reddit live...', 'live');
 
@@ -162,7 +162,7 @@ async function runSearch() {
     setStatus(`Found ${scored.length} posts — ${hot} hot, ${warm} warm. Copy message → DM → send.`, 'live');
 
   } catch(e) {
-    setStatus('Error fetching Reddit: ' + e.message, 'error');
+    setStatus('Error: ' + e.message, 'error');
     document.getElementById('leads').innerHTML = '<div class="empty">Fetch failed. Try again in a moment.</div>';
   }
 
