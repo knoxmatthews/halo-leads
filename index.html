@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Halo Desk — Live Lead Finder</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f0f11; color: #e8e6e1; min-height: 100vh; padding: 1.5rem 1rem; }
+
+  .header { margin-bottom: 1.5rem; }
+  .header h1 { font-size: 22px; font-weight: 600; color: #fff; margin-bottom: 4px; }
+  .header p { font-size: 13px; color: #888; }
+
+  .controls { background: #1a1a1f; border: 1px solid #2a2a32; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
+  .controls label { font-size: 12px; color: #888; display: block; margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+  .controls select { width: 100%; padding: 8px 10px; background: #0f0f11; border: 1px solid #2a2a32; border-radius: 8px; color: #e8e6e1; font-size: 13px; margin-bottom: 10px; }
+  .search-row { display: flex; gap: 8px; }
+  .search-row input { flex: 1; padding: 8px 12px; background: #0f0f11; border: 1px solid #2a2a32; border-radius: 8px; color: #e8e6e1; font-size: 13px; }
+  .search-row input::placeholder { color: #555; }
+  .btn { padding: 8px 18px; border-radius: 8px; border: none; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .btn-primary { background: #378ADD; color: #fff; }
+  .btn-primary:hover { background: #4a96e8; }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+
+  .status { font-size: 13px; color: #888; margin-bottom: 1rem; min-height: 20px; }
+  .status.live { color: #4ade80; }
+  .status.error { color: #f87171; }
+
+  .stats { display: flex; gap: 10px; margin-bottom: 1rem; }
+  .stat { background: #1a1a1f; border: 1px solid #2a2a32; border-radius: 8px; padding: 8px 14px; flex: 1; text-align: center; }
+  .stat-val { font-size: 20px; font-weight: 600; color: #fff; }
+  .stat-lbl { font-size: 11px; color: #888; margin-top: 2px; }
+
+  .leads { display: flex; flex-direction: column; gap: 10px; }
+  .lead { background: #1a1a1f; border: 1px solid #2a2a32; border-radius: 12px; overflow: hidden; }
+  .lead.hot { border-color: #4ade80; }
+  .lead.warm { border-color: #facc15; }
+
+  .lead-top { padding: 12px 14px; }
+  .lead-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 6px; font-weight: 500; }
+  .badge-sub { background: #ff450020; color: #ff6314; }
+  .badge-hot { background: #4ade8020; color: #4ade80; }
+  .badge-warm { background: #facc1520; color: #facc15; }
+  .badge-cold { background: #88888820; color: #888; }
+  .badge-score { background: #378ADD20; color: #378ADD; }
+
+  .lead-title { font-size: 14px; font-weight: 500; color: #fff; margin-bottom: 6px; line-height: 1.4; }
+  .lead-snippet { font-size: 13px; color: #aaa; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+  .lead-body { border-top: 1px solid #2a2a32; padding: 12px 14px; }
+  .dm-label { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; font-weight: 500; }
+  .dm-text { font-size: 13px; color: #ccc; line-height: 1.6; background: #0f0f11; border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; }
+
+  .lead-actions { display: flex; gap: 6px; padding: 10px 14px; border-top: 1px solid #2a2a32; flex-wrap: wrap; }
+  .action-btn { font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 1px solid #2a2a32; background: transparent; color: #ccc; cursor: pointer; }
+  .action-btn:hover { background: #2a2a32; }
+  .action-btn.blue { background: #378ADD; color: #fff; border-color: #378ADD; }
+  .action-btn.blue:hover { background: #4a96e8; }
+  .action-btn.green { background: #4ade8020; color: #4ade80; border-color: #4ade8040; }
+  .action-btn.copied { background: #4ade80; color: #000; border-color: #4ade80; }
+
+  .empty { text-align: center; padding: 3rem 1rem; color: #555; font-size: 14px; }
+
+  .subreddits-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .sub-tag { font-size: 12px; padding: 4px 10px; border-radius: 6px; border: 1px solid #2a2a32; background: #0f0f11; color: #888; cursor: pointer; }
+  .sub-tag.active { border-color: #378ADD; color: #378ADD; background: #378ADD15; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🎯 Halo Desk Lead Finder</h1>
+  <p>Live Reddit search — real people who need a receptionist right now</p>
+</div>
+
+<div class="controls">
+  <label>Target subreddits</label>
+  <div class="subreddits-grid" id="sub-grid"></div>
+  <label>Search keywords</label>
+  <div class="search-row">
+    <input id="q-input" type="text" placeholder="e.g. need receptionist, missing calls" value="receptionist OR &quot;answering calls&quot; OR &quot;virtual receptionist&quot; OR &quot;missing calls&quot; OR &quot;phone answering&quot;" />
+    <button class="btn btn-primary" id="search-btn" onclick="runSearch()">Search</button>
+  </div>
+</div>
+
+<div class="status" id="status">Ready — hit Search to find live leads.</div>
+
+<div class="stats" id="stats" style="display:none">
+  <div class="stat"><div class="stat-val" id="s-total">0</div><div class="stat-lbl">posts found</div></div>
+  <div class="stat"><div class="stat-val" id="s-hot">0</div><div class="stat-lbl">hot leads</div></div>
+  <div class="stat"><div class="stat-val" id="s-warm">0</div><div class="stat-lbl">warm leads</div></div>
+</div>
+
+<div class="leads" id="leads"></div>
+
+<script>
+const ALL_SUBS = [
+  'smallbusiness','Entrepreneur','startups','freelance',
+  'AskBusiness','msp','legaladvice','Dentistry','realestate',
+  'HVAC','veterinary','physicaltherapy','chiropractic',
+  'AutoMechanic','OfficeManagement','humanresources'
+];
+
+const HOT_KEYWORDS = [
+  'miss','missed','missing','can\'t answer','cant answer','never answer',
+  'go to voicemail','voicemail','no one answers','need receptionist',
+  'virtual receptionist','answering service','phone answering',
+  'ai receptionist','front desk','overwhelmed calls','losing customers',
+  'losing clients','too many calls'
+];
+
+const WARM_KEYWORDS = [
+  'receptionist','phone','calls','answer','busy','staff','hire','hiring',
+  'customer service','inbound','outbound','scheduling'
+];
+
+let activeSubs = new Set(['smallbusiness','Entrepreneur','startups','freelance','HVAC','realestate','legaladvice','Dentistry']);
+
+const grid = document.getElementById('sub-grid');
+ALL_SUBS.forEach(sub => {
+  const tag = document.createElement('div');
+  tag.className = 'sub-tag' + (activeSubs.has(sub) ? ' active' : '');
+  tag.textContent = 'r/' + sub;
+  tag.onclick = () => {
+    if (activeSubs.has(sub)) { activeSubs.delete(sub); tag.classList.remove('active'); }
+    else { activeSubs.add(sub); tag.classList.add('active'); }
+  };
+  grid.appendChild(tag);
+});
+
+function scorePost(post) {
+  const text = ((post.title || '') + ' ' + (post.selftext || '')).toLowerCase();
+  for (const kw of HOT_KEYWORDS) { if (text.includes(kw)) return 'hot'; }
+  for (const kw of WARM_KEYWORDS) { if (text.includes(kw)) return 'warm'; }
+  return 'cold';
+}
+
+function buildDM(post, score) {
+  const sub = post.subreddit_name_prefixed || 'r/' + post.subreddit;
+  const user = 'u/' + post.author;
+  if (score === 'hot') {
+    return `Hey ${user}, saw your post in ${sub} — this is exactly what Halo Desk solves.\n\nIt's an AI voice receptionist that answers every call 24/7, books appointments, and sounds completely natural. No salary, no sick days.\n\nMost clients pay $150–300/mo vs $35k+ for a hire.\n\nCall the demo line right now to hear it yourself: 470-938-6167\n\nWant me to build a custom version for your business? Free trial, no commitment.`;
+  }
+  if (score === 'warm') {
+    return `Hey ${user} — if you're dealing with call volume issues, check out Halo Desk.\n\nIt's an AI receptionist that handles inbound calls automatically — scheduling, FAQs, message taking, 24/7.\n\nLive demo: 470-938-6167\n\nBuilt for exactly the situation you're describing. Happy to answer any questions.`;
+  }
+  return `Hey ${user} — if you ever need help managing calls or need a receptionist solution, check out Halo Desk (AI voice receptionist). Demo: 470-938-6167`;
+}
+
+async function runSearch() {
+  const btn = document.getElementById('search-btn');
+  btn.disabled = true;
+  btn.textContent = 'Searching...';
+  document.getElementById('leads').innerHTML = '';
+  document.getElementById('stats').style.display = 'none';
+
+  const subs = [...activeSubs];
+  if (!subs.length) { setStatus('Select at least one subreddit.', 'error'); btn.disabled = false; btn.textContent = 'Search'; return; }
+
+  const q = document.getElementById('q-input').value.trim() || 'receptionist';
+  const subStr = subs.map(s => 'subreddit:' + s).join(' OR ');
+  const query = encodeURIComponent(`(${subStr}) (${q})`);
+  const url = `https://www.reddit.com/search.json?q=${query}&sort=new&limit=50&t=month`;
+
+  setStatus('Searching Reddit live...', 'live');
+
+  try {
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    if (!res.ok) throw new Error('Reddit returned ' + res.status);
+    const data = await res.json();
+    const posts = data?.data?.children?.map(c => c.data) || [];
+
+    if (!posts.length) {
+      setStatus('No posts found — try broader keywords or more subreddits.', 'error');
+      document.getElementById('leads').innerHTML = '<div class="empty">No results. Try changing keywords or adding more subreddits.</div>';
+      btn.disabled = false; btn.textContent = 'Search'; return;
+    }
+
+    const scored = posts.map(p => ({ ...p, _score: scorePost(p) }));
+    scored.sort((a, b) => ({ hot: 0, warm: 1, cold: 2 }[a._score] - { hot: 0, warm: 1, cold: 2 }[b._score]));
+
+    let hot = 0, warm = 0;
+    for (const post of scored) {
+      if (post._score === 'hot') hot++;
+      if (post._score === 'warm') warm++;
+      const dm = buildDM(post, post._score);
+      renderLead(post, dm);
+      await delay(60);
+    }
+
+    document.getElementById('s-total').textContent = scored.length;
+    document.getElementById('s-hot').textContent = hot;
+    document.getElementById('s-warm').textContent = warm;
+    document.getElementById('stats').style.display = 'flex';
+    setStatus(`Found ${scored.length} posts — ${hot} hot leads, ${warm} warm. Copy message → DM on Reddit → send.`, 'live');
+
+  } catch(e) {
+    setStatus('Error: ' + e.message, 'error');
+    document.getElementById('leads').innerHTML = '<div class="empty">Fetch failed. Make sure you opened this from a hosted URL (GitHub Pages), not a local file.</div>';
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Refresh';
+}
+
+function renderLead(post, dm) {
+  const container = document.getElementById('leads');
+  const score = post._score;
+  const id = 'lead-' + post.id;
+  const postUrl = 'https://reddit.com' + post.permalink;
+  const dmUrl = `https://reddit.com/message/compose/?to=${encodeURIComponent(post.author)}&subject=${encodeURIComponent('Quick question about your post')}&message=${encodeURIComponent(dm)}`;
+
+  const card = document.createElement('div');
+  card.className = 'lead ' + score;
+  card.id = id;
+
+  const badgeCls = score === 'hot' ? 'badge-hot' : score === 'warm' ? 'badge-warm' : 'badge-cold';
+  const scoreLabel = score === 'hot' ? '🔥 Hot' : score === 'warm' ? '⚡ Warm' : 'Cold';
+  const ago = timeAgo(post.created_utc);
+
+  card.innerHTML = `
+    <div class="lead-top">
+      <div class="lead-meta">
+        <span class="badge badge-sub">r/${post.subreddit}</span>
+        <span class="badge ${badgeCls}">${scoreLabel}</span>
+        <span class="badge badge-score">↑${post.score} · ${ago}</span>
+      </div>
+      <div class="lead-title">${escHtml(post.title)}</div>
+      <div class="lead-snippet">${escHtml((post.selftext || 'Link post — click to view').substring(0,200))}</div>
+    </div>
+    <div class="lead-body">
+      <div class="dm-label">Your outreach message</div>
+      <div class="dm-text" id="dm-${post.id}">${escHtml(dm)}</div>
+    </div>
+    <div class="lead-actions">
+      <button class="action-btn blue" onclick="copyMsg('${post.id}', this)">📋 Copy message</button>
+      <button class="action-btn green" onclick="openUrl('${postUrl}')">💬 View post</button>
+      <button class="action-btn" onclick="openUrl('${dmUrl}')">✉️ DM on Reddit</button>
+      <button class="action-btn" onclick="rewrite('${post.id}', this)">✨ AI rewrite</button>
+    </div>`;
+
+  window._leadData = window._leadData || {};
+  window._leadData[post.id] = { post, dm };
+  container.appendChild(card);
+}
+
+async function rewrite(id, btn) {
+  btn.textContent = 'Rewriting...';
+  btn.disabled = true;
+  const lead = window._leadData?.[id];
+  if (!lead) { btn.disabled = false; btn.textContent = '✨ AI rewrite'; return; }
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: `You write short cold outreach DMs for Halo Desk — an AI voice receptionist run by Knox, a 15-year-old entrepreneur in Georgia. Always include: demo number 470-938-6167, pricing $150–300/mo, answers calls 24/7. Tone: confident, direct, friendly, NOT salesy. Max 100 words. No subject line. Reference the specific post so it feels personal.`,
+        messages: [{ role: 'user', content: `Write a fresh Reddit DM for this post:\nSubreddit: r/${lead.post.subreddit}\nTitle: ${lead.post.title}\nPost: ${(lead.post.selftext||'').substring(0,300)}\n\nMake it personal to their exact situation.` }]
+      })
+    });
+    const data = await res.json();
+    const newDM = data.content?.[0]?.text || lead.dm;
+    document.getElementById('dm-' + id).textContent = newDM;
+    window._leadData[id].dm = newDM;
+  } catch(e) { console.error(e); }
+  btn.disabled = false;
+  btn.textContent = '✨ AI rewrite';
+}
+
+function copyMsg(id, btn) {
+  const text = document.getElementById('dm-' + id).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.classList.add('copied');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => { btn.classList.remove('copied'); btn.textContent = '📋 Copy message'; }, 2000);
+  });
+}
+
+function openUrl(url) { window.open(url, '_blank'); }
+function setStatus(t, c) { const e = document.getElementById('status'); e.textContent = t; e.className = 'status ' + (c||''); }
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+function timeAgo(utc) {
+  const d = Math.floor(Date.now()/1000) - utc;
+  if (d < 3600) return Math.floor(d/60) + 'm ago';
+  if (d < 86400) return Math.floor(d/3600) + 'h ago';
+  return Math.floor(d/86400) + 'd ago';
+}
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>
